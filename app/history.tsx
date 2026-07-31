@@ -1,24 +1,13 @@
+import BookingList from "@/components/booking-list";
 import { DatePicker } from "@/components/date-picker";
 import { colors } from "@/components/ui/color";
-import {
-  BUS_CONFIGS,
-  formatRupiah,
-  seatLabel,
-} from "@/constants/bus-constants";
+import { formatRupiah } from "@/constants/bus-constants";
 import { loadStore } from "@/lib/storage";
-import type { Booking, Store } from "@/types";
+import type { Store } from "@/types";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
@@ -29,6 +18,7 @@ export default function HistoryScreen() {
   });
 
   const [filterDate, setFilterDate] = useState<Date | null>(null);
+  const [openPicker, setOpenPicker] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,7 +35,7 @@ export default function HistoryScreen() {
     [store.bookings],
   );
 
-  // filter by selected date
+  // filter booking by date
   const visible = useMemo(
     () =>
       filterDate
@@ -66,22 +56,24 @@ export default function HistoryScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
       <Text style={styles.title}>Sales History</Text>
-
       <View style={styles.filterRow}>
-        <View style={styles.filterField}>
-          <DatePicker
-            value={filterDate}
-            onChange={setFilterDate}
-            label="Filter by date"
-          />
-        </View>
+        <DatePicker value={filterDate} onChange={setFilterDate} />
+
+        {filterDate && (
+          <Pressable
+            style={styles.clearButton}
+            onPress={() => setFilterDate(null)}
+          >
+            <Text style={styles.clearText}>Clear</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.revenueCard}>
         <Text style={styles.revenueLabel}>
           {filterDate
             ? `Revenue on ${filterDate.toLocaleDateString("id-ID")}`
-            : "Total revenue so far"}
+            : "Total revenue"}
         </Text>
 
         <Text style={styles.revenueValue}>{formatRupiah(revenue)}</Text>
@@ -99,33 +91,11 @@ export default function HistoryScreen() {
             No bookings yet. Confirm a booking to see it here.
           </Text>
         }
-        renderItem={({ item }) => <BookingRow booking={item} />}
-        contentInset={{ bottom: insets.bottom }}
+        renderItem={({ item }) => <BookingList booking={item} />}
+        contentInset={{
+          bottom: insets.bottom,
+        }}
       />
-    </View>
-  );
-}
-
-function BookingRow({ booking }: { booking: Booking }) {
-  const config = BUS_CONFIGS[booking.busType];
-
-  const labels = booking.seatIds
-    .map((id) => seatLabel(id, booking.busType))
-    .join(", ");
-
-  return (
-    <View style={styles.row}>
-      <View style={styles.rowHeader}>
-        <Text style={styles.rowClass}>{config.label}</Text>
-
-        <Text style={styles.rowTotal}>{formatRupiah(booking.total)}</Text>
-      </View>
-
-      <Text style={styles.rowDate}>{formatDate(booking.date)}</Text>
-
-      <Text style={styles.rowSeats}>
-        {booking.seatIds.length} seat(s): {labels}
-      </Text>
     </View>
   );
 }
@@ -141,17 +111,91 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 24,
     fontWeight: "800",
-    marginBottom: 12,
+    marginBottom: 16,
   },
 
   filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+
+  filterButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+
+  filterIcon: {
+    fontSize: 22,
+  },
+
+  filterLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+
+  filterValue: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+
+  clearButton: {
+    marginLeft: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  clearText: {
+    color: colors.primary,
+    fontWeight: "700",
+  },
+
+  // MODAL
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    padding: 20,
+  },
+
+  modalContent: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+  },
+
+  modalTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "700",
     marginBottom: 12,
   },
 
-  filterField: {
-    flex: 1,
+  cancelButton: {
+    marginTop: 12,
+    padding: 12,
+    alignItems: "center",
   },
 
+  cancelText: {
+    color: colors.primary,
+    fontWeight: "700",
+  },
+
+  // REVENUE
   revenueCard: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -179,6 +223,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
+  // LIST
   list: {
     paddingBottom: 24,
   },
@@ -192,42 +237,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 40,
     fontSize: 14,
-  },
-
-  row: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 6,
-  },
-
-  rowHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  rowClass: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  rowTotal: {
-    color: colors.selected,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  rowDate: {
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-
-  rowSeats: {
-    color: colors.text,
-    fontSize: 13,
   },
 });
